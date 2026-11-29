@@ -87,9 +87,10 @@ export default function NotificationsPage() {
       ["broadcast_owners", "broadcast_all"].includes(b.target_type)
     );
 
-    // 2b. Direct cancellation notifications sent to this owner's user ID
+    // 2b. Direct cancellation/reschedule notifications sent to this owner's user ID (exclude dismissed/read)
     const directOwnerNotifs = allNotifs.filter((b: any) =>
       b.target_id === user.id &&
+      !b.is_read &&
       (b.target_type === "individual" || b.target_type === "broadcast_owners")
     );
 
