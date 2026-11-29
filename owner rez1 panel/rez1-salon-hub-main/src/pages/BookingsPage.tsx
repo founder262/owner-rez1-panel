@@ -86,6 +86,7 @@ export default function BookingsPage() {
   const filtered = bookings.filter((b) => {
     // Never show pending_payment bookings to owner — these are incomplete payment sessions
     if (b.status === "pending_payment") return false;
+    if (b.payment_method === "razorpay" && b.payment_status === "pending") return false;
 
     if (tab === "today")
       return (

@@ -135,7 +135,7 @@ export default function SlotsPage() {
       // Fetch real bookings for this date to compute occupied seats
       const { data: bookingsData, error: bookingsError } = await supabase
         .from("bookings")
-        .select("booking_time, person_count")
+        .select("booking_time, person_count, status, payment_status, payment_method")
         .eq("salon_id", salonData.id)
         .eq("booking_date", dateKey)
         .neq("status", "cancelled");
@@ -148,6 +148,10 @@ export default function SlotsPage() {
       const seatsByTime: Record<string, number> = {};
       if (bookingsData) {
         for (const bk of bookingsData) {
+          // Do not count unconfirmed / pending payment bookings towards occupied seats
+          if (bk.status === "pending_payment") continue;
+          if (bk.payment_method === "razorpay" && bk.payment_status === "pending") continue;
+
           const t = normalizeToSlotKey(bk.booking_time);
           if (t) {
             seatsByTime[t] = (seatsByTime[t] || 0) + (bk.person_count || 1);

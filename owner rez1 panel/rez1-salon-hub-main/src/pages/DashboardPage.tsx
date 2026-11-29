@@ -116,18 +116,23 @@ export default function DashboardPage() {
     );
     const allBookings: any[] = allBookingsRes?.data || [];
 
+    const isConfirmedBooking = (b: any) =>
+      b.status !== "cancelled" &&
+      b.status !== "pending_payment" &&
+      !(b.payment_method === "razorpay" && b.payment_status === "pending");
+
     const todayBookingsList = allBookings.filter(
-      (b: any) => b.booking_date === today && b.status !== "cancelled",
+      (b: any) => b.booking_date === today && isConfirmedBooking(b),
     );
     const weekCount = allBookings.filter(
-      (b: any) => b.booking_date >= weekAgoStr,
+      (b: any) => b.booking_date >= weekAgoStr && isConfirmedBooking(b),
     ).length;
     const completedCount = allBookings.filter(
       (b: any) => b.status === "completed",
     ).length;
 
     const upcomingBookings = allBookings
-      .filter((b: any) => b.booking_date >= today && b.status === "upcoming")
+      .filter((b: any) => b.booking_date >= today && b.status === "upcoming" && isConfirmedBooking(b))
       .sort((a: any, b: any) =>
         `${a.booking_date}T${a.booking_time}`.localeCompare(
           `${b.booking_date}T${b.booking_time}`,
