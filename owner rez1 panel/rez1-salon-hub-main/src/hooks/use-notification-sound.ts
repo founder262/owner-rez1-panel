@@ -81,9 +81,10 @@ const playVoiceClip = (lang: NotificationVoiceLang) => {
       activeAudio = null;
     }
 
-    const src = lang === "ta" ? "/audio/new-booking-ta.mp3" : "/audio/new-booking-en.mp3";
+    const src = lang === "ta" ? "/audio/new-booking-ta.mp3?v=2" : "/audio/new-booking-en.mp3?v=2";
     const audio = new Audio(src);
     audio.volume = 1.0;
+    audio.load();
     activeAudio = audio;
     audio.play().catch((err) => {
       console.warn("Audio clip playback blocked or failed:", err);
