@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Eye, EyeOff, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Eye, EyeOff, AlertTriangle, CheckCircle2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -10,11 +10,22 @@ export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
   const navigate = useNavigate();
+
+  const passwordRules = [
+    { label: "At least 8 characters", met: password.length >= 8 },
+    { label: "1 lowercase letter (a–z)", met: /[a-z]/.test(password) },
+    { label: "1 uppercase letter (A–Z)", met: /[A-Z]/.test(password) },
+    { label: "1 number (0–9)", met: /[0-9]/.test(password) },
+    { label: "1 symbol (!@#$...)", met: /[^A-Za-z0-9]/.test(password) },
+  ];
+  const isPasswordStrong = passwordRules.every((r) => r.met);
+  const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
   useEffect(() => {
     // Supabase fires an auth state change event when user lands on this page via reset link
@@ -35,8 +46,8 @@ export default function ResetPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!password.trim() || password.length < 8) {
-      setError("Password must be at least 8 characters.");
+    if (!isPasswordStrong) {
+      setError("Password must be at least 8 characters and include lowercase, uppercase, a digit, and a symbol.");
       return;
     }
     if (password !== confirmPassword) {
@@ -122,7 +133,7 @@ export default function ResetPasswordPage() {
                 <Input
                   id="password"
                   type={showPassword ? "text" : "password"}
-                  placeholder="Min. 8 characters"
+                  placeholder="Min. 8 chars (A-Z, a-z, 0-9, symbol)"
                   value={password}
                   onChange={(e) => { setPassword(e.target.value); setError(""); }}
                   className="h-12 text-base pr-12"
@@ -135,18 +146,52 @@ export default function ResetPasswordPage() {
                   {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </button>
               </div>
+              <div className="grid grid-cols-2 gap-1.5 pt-1">
+                {passwordRules.map((rule) => (
+                  <div
+                    key={rule.label}
+                    className={`flex items-center gap-1.5 text-[11px] ${
+                      rule.met ? "text-green-500" : "text-muted-foreground"
+                    }`}
+                  >
+                    <Check className={`h-3 w-3 shrink-0 ${rule.met ? "opacity-100" : "opacity-30"}`} />
+                    <span>{rule.label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="space-y-2">
               <Label htmlFor="confirmPassword" className="text-sm font-medium">Confirm New Password</Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder="Re-enter your new password"
-                value={confirmPassword}
-                onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
-                className="h-12 text-base"
-              />
+              <div className="relative">
+                <Input
+                  id="confirmPassword"
+                  type={showConfirmPassword ? "text" : "password"}
+                  placeholder="Re-enter your new password"
+                  value={confirmPassword}
+                  onChange={(e) => { setConfirmPassword(e.target.value); setError(""); }}
+                  className={`h-12 text-base pr-20 ${
+                    passwordsMatch ? "border-green-500/60 focus-visible:ring-green-500/40" : ""
+                  }`}
+                />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-2">
+                  {passwordsMatch && (
+                    <CheckCircle2 className="h-5 w-5 text-green-500" aria-label="Passwords match" />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                    className="text-muted-foreground hover:text-foreground"
+                  >
+                    {showConfirmPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                  </button>
+                </div>
+              </div>
+              {confirmPassword.length > 0 && (
+                <p className={`text-xs flex items-center gap-1 ${passwordsMatch ? "text-green-500" : "text-destructive"}`}>
+                  {passwordsMatch ? "Passwords match" : "Passwords do not match"}
+                </p>
+              )}
             </div>
 
             {error && (

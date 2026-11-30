@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ImagePlus, X, Pencil, CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Store, MapPin, Search, Navigation, Lock } from "lucide-react";
+import { ArrowLeft, ImagePlus, X, Pencil, CheckCircle2, ChevronDown, ChevronUp, Plus, Trash2, Store, MapPin, Search, Navigation, Lock, Eye, EyeOff, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -319,6 +319,18 @@ export default function RegisterSalonPage() {
   // Legal checks
   const [agreedToTerms, setAgreedToTerms] = useState(false);
   const [agreedToPrivacy, setAgreedToPrivacy] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  const passwordRules = [
+    { label: "Min. 8 characters", met: form.password.length >= 8 },
+    { label: "1 lowercase (a–z)", met: /[a-z]/.test(form.password) },
+    { label: "1 uppercase (A–Z)", met: /[A-Z]/.test(form.password) },
+    { label: "1 digit (0–9)", met: /[0-9]/.test(form.password) },
+    { label: "1 symbol (!@#$...)", met: /[^A-Za-z0-9]/.test(form.password) },
+  ];
+  const isPasswordStrong = passwordRules.every((r) => r.met);
+  const passwordsMatch = form.confirmPassword.length > 0 && form.password === form.confirmPassword;
   // No hardcoded fallback — only show categories that are active in the DB
   const [dbCategories, setDbCategories] = useState<string[]>([]);
 
@@ -349,6 +361,14 @@ export default function RegisterSalonPage() {
       case 1:
         if (!form.ownerName.trim() || !form.phone.trim() || !form.email.trim() || !form.password || !form.confirmPassword) {
           toast({ title: "Please fill required owner details", variant: "destructive" });
+          return false;
+        }
+        if (!isPasswordStrong) {
+          toast({
+            title: "Weak password",
+            description: "Password must be at least 8 characters with lowercase, uppercase, a digit, and a symbol.",
+            variant: "destructive",
+          });
           return false;
         }
         if (form.password !== form.confirmPassword) {
@@ -805,14 +825,71 @@ export default function RegisterSalonPage() {
                                   <Input id="email" type="email" placeholder="john@example.com" value={form.email} onChange={(e) => update("email", e.target.value)} className="bg-background" />
                                 </div>
                             </div>
-                            <div className="grid grid-cols-2 gap-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                   <Label htmlFor="password">Password *</Label>
-                                  <Input id="password" type="password" placeholder="Create password" value={form.password} onChange={(e) => update("password", e.target.value)} className="bg-background" />
+                                  <div className="relative">
+                                    <Input
+                                      id="password"
+                                      type={showPassword ? "text" : "password"}
+                                      placeholder="Min. 8 chars (A-Z, a-z, 0-9, symbol)"
+                                      value={form.password}
+                                      onChange={(e) => update("password", e.target.value)}
+                                      className="bg-background pr-10"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => setShowPassword(!showPassword)}
+                                      className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                    >
+                                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                    </button>
+                                  </div>
+                                  <div className="grid grid-cols-2 gap-1 pt-1">
+                                    {passwordRules.map((rule) => (
+                                      <div
+                                        key={rule.label}
+                                        className={`flex items-center gap-1 text-[11px] ${
+                                          rule.met ? "text-green-500" : "text-muted-foreground"
+                                        }`}
+                                      >
+                                        <Check className={`h-3 w-3 shrink-0 ${rule.met ? "opacity-100" : "opacity-30"}`} />
+                                        <span>{rule.label}</span>
+                                      </div>
+                                    ))}
+                                  </div>
                                 </div>
                                 <div className="space-y-2">
                                   <Label htmlFor="confirmPassword">Confirm Password *</Label>
-                                  <Input id="confirmPassword" type="password" placeholder="Confirm password" value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)} className="bg-background" />
+                                  <div className="relative">
+                                    <Input
+                                      id="confirmPassword"
+                                      type={showConfirmPassword ? "text" : "password"}
+                                      placeholder="Re-enter password"
+                                      value={form.confirmPassword}
+                                      onChange={(e) => update("confirmPassword", e.target.value)}
+                                      className={`bg-background pr-16 ${
+                                        passwordsMatch ? "border-green-500/60 focus-visible:ring-green-500/40" : ""
+                                      }`}
+                                    />
+                                    <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                                      {passwordsMatch && (
+                                        <CheckCircle2 className="h-4 w-4 text-green-500" aria-label="Passwords match" />
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                                        className="text-muted-foreground hover:text-foreground"
+                                      >
+                                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                      </button>
+                                    </div>
+                                  </div>
+                                  {form.confirmPassword.length > 0 && (
+                                    <p className={`text-[11px] ${passwordsMatch ? "text-green-500" : "text-destructive"}`}>
+                                      {passwordsMatch ? "Passwords match" : "Passwords do not match"}
+                                    </p>
+                                  )}
                                 </div>
                             </div>
                           </div>
