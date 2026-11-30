@@ -94,10 +94,14 @@ const pickVoice = (lang: NotificationVoiceLang): SpeechSynthesisVoice | undefine
   const voices = cachedVoices;
 
   if (lang === "ta") {
-    const tamilVoice = voices.find(
+    const preferredTamil = ["Google தமிழ்", "Microsoft Valluvar", "Microsoft Pallavi"];
+    const exact = voices.find((v) => preferredTamil.some((n) => v.name.includes(n)));
+    if (exact) return exact;
+    const anyTamil = voices.find(
       (v) => v.lang.toLowerCase().startsWith("ta") || v.name.toLowerCase().includes("tamil")
     );
-    if (tamilVoice) return tamilVoice;
+    // Return undefined (not an English voice) so browser uses its ta-IN engine
+    return anyTamil;
   }
 
   const preferredNames = [
@@ -145,28 +149,20 @@ const speakSlotTime = (slotTime: string, service?: string) => {
 
     const lang = getNotificationVoiceLang();
     const voice = pickVoice(lang);
-    const hasTamilVoice =
-      lang === "ta" &&
-      !!voice &&
-      (voice.lang.toLowerCase().startsWith("ta") || voice.name.toLowerCase().includes("tamil"));
 
     const text =
       lang === "ta"
-        ? hasTamilVoice
-          ? service
-            ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}, நேரம் ${slotTime}`
-            : `புதிய புக்கிங் நேரம் ${slotTime}`
-          : service
-            ? `Puthiya booking vandhullathu. Sevai ${service}, neram ${slotTime}`
-            : `Puthiya booking neram ${slotTime}`
+        ? service
+          ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}. நேரம் ${slotTime}.`
+          : `புதிய புக்கிங் வந்துள்ளது. நேரம் ${slotTime}.`
         : service
           ? `New booking for ${service} at ${slotTime}`
           : `The slot has been booked for ${slotTime}`;
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "ta" && hasTamilVoice ? "ta-IN" : "en-IN";
-    utterance.rate = 0.95;
-    utterance.pitch = 1.1;
+    utterance.lang = lang === "ta" ? "ta-IN" : "en-IN";
+    utterance.rate = lang === "ta" ? 0.88 : 0.95;
+    utterance.pitch = lang === "ta" ? 1.0 : 1.08;
     utterance.volume = 1;
 
     if (voice) {
