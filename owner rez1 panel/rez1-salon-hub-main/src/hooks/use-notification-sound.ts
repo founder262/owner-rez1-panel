@@ -25,15 +25,15 @@ export const setNotificationVoiceLang = (lang: NotificationVoiceLang) => {
   localStorage.setItem(NOTIFICATION_VOICE_LANG_KEY, lang);
 };
 
-// Preload voices as soon as module loads
-let voicesLoaded = false;
+// Keep reference to active utterance to prevent Chromium garbage-collection bug
+let activeUtterance: SpeechSynthesisUtterance | null = null;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 
 const loadVoices = () => {
-  if (!("speechSynthesis" in window)) return;
-  cachedVoices = speechSynthesis.getVoices();
-  if (cachedVoices.length > 0) {
-    voicesLoaded = true;
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
+  const list = speechSynthesis.getVoices();
+  if (list.length > 0) {
+    cachedVoices = list;
   }
 };
 
@@ -42,7 +42,6 @@ if (typeof window !== "undefined" && "speechSynthesis" in window) {
   speechSynthesis.addEventListener("voiceschanged", loadVoices);
 }
 
-// Singleton AudioContext to avoid multiple creations and handle suspension
 let audioCtx: AudioContext | null = null;
 const getAudioContext = () => {
   if (!audioCtx) {
@@ -57,137 +56,130 @@ export const primeAudioContext = () => {
     if (ctx.state === "suspended") {
       ctx.resume();
     }
+    loadVoices();
   } catch (_) {}
 };
 
 const playChime = async () => {
-  const audioContext = getAudioContext();
-  if (audioContext.state === "suspended") {
-    await audioContext.resume();
+  try {
+    const audioContext = getAudioContext();
+    if (audioContext.state === "suspended") {
+      await audioContext.resume();
+    }
+
+    const playTone = (freq: number, startTime: number, duration: number) => {
+      const oscillator = audioContext.createOscillator();
+      const gainNode = audioContext.createGain();
+      oscillator.connect(gainNode);
+      gainNode.connect(audioContext.destination);
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(freq, startTime);
+      gainNode.gain.setValueAtTime(0, startTime);
+      gainNode.gain.linearRampToValueAtTime(0.25, startTime + 0.04);
+      gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+      oscillator.start(startTime);
+      oscillator.stop(startTime + duration);
+    };
+
+    const now = audioContext.currentTime;
+    playTone(587.33, now, 0.2);
+    playTone(880.0, now + 0.14, 0.28);
+  } catch (e) {
+    console.warn("Chime failed:", e);
   }
-
-  const playTone = (freq: number, startTime: number, duration: number) => {
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    oscillator.type = "sine";
-    oscillator.frequency.setValueAtTime(freq, startTime);
-    gainNode.gain.setValueAtTime(0, startTime);
-    gainNode.gain.linearRampToValueAtTime(0.3, startTime + 0.05);
-    gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
-    oscillator.start(startTime);
-    oscillator.stop(startTime + duration);
-  };
-
-  const now = audioContext.currentTime;
-  playTone(587.33, now, 0.25);
-  playTone(739.99, now + 0.15, 0.25);
-  playTone(880.0, now + 0.3, 0.4);
 };
 
 const pickVoice = (lang: NotificationVoiceLang): SpeechSynthesisVoice | undefined => {
-  if (cachedVoices.length === 0) {
-    cachedVoices = speechSynthesis.getVoices();
-  }
-  if (!voicesLoaded && cachedVoices.length > 0) voicesLoaded = true;
+  loadVoices();
   const voices = cachedVoices;
 
   if (lang === "ta") {
     const preferredTamil = ["Google தமிழ்", "Microsoft Valluvar", "Microsoft Pallavi"];
     const exact = voices.find((v) => preferredTamil.some((n) => v.name.includes(n)));
     if (exact) return exact;
-    const anyTamil = voices.find(
+    return voices.find(
       (v) => v.lang.toLowerCase().startsWith("ta") || v.name.toLowerCase().includes("tamil")
     );
-    // Return undefined (not an English voice) so browser uses its ta-IN engine
-    return anyTamil;
   }
 
   const preferredNames = [
     "Google UK English Female",
+    "Google US English",
     "Microsoft Zira",
+    "Microsoft Heera",
     "Samantha",
     "Karen",
-    "Moira",
-    "Tessa",
-    "Fiona",
-    "Victoria",
-    "Google US English",
   ];
 
-  let voice = voices.find((v) =>
-    preferredNames.some((pv) => v.name.includes(pv))
+  return (
+    voices.find((v) => preferredNames.some((pv) => v.name.includes(pv))) ||
+    voices.find((v) => v.lang.startsWith("en-IN")) ||
+    voices.find((v) => v.lang.startsWith("en"))
   );
-
-  if (!voice) {
-    voice = voices.find(
-      (v) => v.lang.startsWith("en") && v.name.toLowerCase().includes("female")
-    );
-  }
-
-  if (!voice) {
-    voice = voices.find((v) => v.lang.startsWith("en"));
-  }
-
-  return voice;
 };
 
 const speakSlotTime = (slotTime: string, service?: string) => {
-  if (!("speechSynthesis" in window)) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) {
     console.warn("SpeechSynthesis not supported in this browser");
     return;
   }
 
-  speechSynthesis.cancel();
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+  }
+  if (speechSynthesis.paused) {
+    speechSynthesis.resume();
+  }
 
-  setTimeout(() => {
-    if (cachedVoices.length === 0) {
-      cachedVoices = speechSynthesis.getVoices();
-      if (cachedVoices.length > 0) voicesLoaded = true;
-    }
-
+  const runSpeak = () => {
+    loadVoices();
     const lang = getNotificationVoiceLang();
     const voice = pickVoice(lang);
 
     const text =
       lang === "ta"
         ? service
-          ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}. நேரம் ${slotTime}.`
-          : `புதிய புக்கிங் வந்துள்ளது. நேரம் ${slotTime}.`
+          ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}. நேரம் ${slotTime}`
+          : `புதிய புக்கிங் வந்துள்ளது. நேரம் ${slotTime}`
         : service
           ? `New booking for ${service} at ${slotTime}`
-          : `The slot has been booked for ${slotTime}`;
+          : `New booking received for ${slotTime}`;
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang === "ta" ? "ta-IN" : "en-IN";
-    utterance.rate = lang === "ta" ? 0.88 : 0.95;
-    utterance.pitch = lang === "ta" ? 1.0 : 1.08;
+    utterance.rate = lang === "ta" ? 0.92 : 0.98;
+    utterance.pitch = 1.0;
     utterance.volume = 1;
 
     if (voice) {
       utterance.voice = voice;
     }
 
+    activeUtterance = utterance;
+    utterance.onend = () => {
+      if (activeUtterance === utterance) activeUtterance = null;
+    };
     utterance.onerror = (e) => {
       console.warn("Speech synthesis error:", e);
+      if (activeUtterance === utterance) activeUtterance = null;
     };
 
+    if (speechSynthesis.paused) {
+      speechSynthesis.resume();
+    }
     speechSynthesis.speak(utterance);
-  }, 900);
+  };
+
+  setTimeout(runSpeak, 350);
 };
 
 export const useNotificationSound = () => {
-  const playBookingSound = useCallback(async (slotTime?: string, service?: string) => {
-    if (!getNotificationSoundEnabled()) return;
+  const playBookingSound = useCallback(async (slotTime?: string, service?: string, force = false) => {
+    if (!force && !getNotificationSoundEnabled()) return;
 
-    try {
-      await playChime();
-      if (slotTime) {
-        speakSlotTime(slotTime, service);
-      }
-    } catch (e) {
-      console.warn("Audio playback failed:", e);
+    await playChime();
+    if (slotTime) {
+      speakSlotTime(slotTime, service);
     }
   }, []);
 

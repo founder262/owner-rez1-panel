@@ -224,7 +224,7 @@ export default function NotificationsPage() {
                     setVoiceLang(lang);
                     setNotificationVoiceLang(lang);
                     primeAudioContext();
-                    playBookingSound("10:30 AM");
+                    playBookingSound("10:30 AM", undefined, true);
                   }}
                   className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
                     voiceLang === lang

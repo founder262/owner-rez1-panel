@@ -44,12 +44,13 @@ function NotificationSoundToggle() {
   );
 }
 
-function NotificationVoiceLangSelector() {
+function NotificationVoiceLangSelector({ onTest }: { onTest: () => void }) {
   const [lang, setLang] = useState<NotificationVoiceLang>(getNotificationVoiceLang());
   const { toast } = useToast();
   const handleSelect = (next: NotificationVoiceLang) => {
     setLang(next);
     setNotificationVoiceLang(next);
+    onTest();
     toast({
       title: next === "ta" ? "Tamil voice selected" : "English voice selected",
       description: next === "ta" ? "Booking alerts will be spoken in Tamil." : "Booking alerts will be spoken in English.",
@@ -1078,13 +1079,13 @@ export default function SettingsPage() {
                       Choose English or Tamil voice
                     </p>
                   </div>
-                  <NotificationVoiceLangSelector />
+                  <NotificationVoiceLangSelector onTest={() => { primeAudioContext(); playBookingSound("10:30 AM", undefined, true); }} />
                 </div>
                 <Button
                   variant="outline"
                   size="sm"
                   className="mt-3 w-full h-9 rounded-xl text-xs gap-1.5"
-                  onClick={() => { primeAudioContext(); playBookingSound("10:30 AM"); }}
+                  onClick={() => { primeAudioContext(); playBookingSound("10:30 AM", undefined, true); }}
                 >
                   <Bell className="h-3.5 w-3.5" /> Test Notification Sound
                 </Button>
