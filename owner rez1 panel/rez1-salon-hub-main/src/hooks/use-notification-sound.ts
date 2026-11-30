@@ -89,12 +89,28 @@ const playChime = async () => {
   }
 };
 
+const formatTimeForTamil = (slotTime: string): string => {
+  if (!slotTime) return "";
+  const match = slotTime.match(/(\d{1,2}):(\d{2})\s*(AM|PM)/i);
+  if (!match) return slotTime;
+  const h = parseInt(match[1], 10);
+  const m = match[2];
+  const ap = match[3].toUpperCase();
+  let period = "காலை";
+  if (ap === "PM") {
+    if (h === 12 || h < 4) period = "மதியம்";
+    else if (h < 7) period = "மாலை";
+    else period = "இரவு";
+  }
+  return `${period} ${h}:${m}`;
+};
+
 const pickVoice = (lang: NotificationVoiceLang): SpeechSynthesisVoice | undefined => {
   loadVoices();
   const voices = cachedVoices;
 
   if (lang === "ta") {
-    const preferredTamil = ["Google தமிழ்", "Microsoft Valluvar", "Microsoft Pallavi"];
+    const preferredTamil = ["Google தமிழ்", "Microsoft Pallavi", "Microsoft Valluvar"];
     const exact = voices.find((v) => preferredTamil.some((n) => v.name.includes(n)));
     if (exact) return exact;
     return voices.find(
@@ -103,12 +119,13 @@ const pickVoice = (lang: NotificationVoiceLang): SpeechSynthesisVoice | undefine
   }
 
   const preferredNames = [
-    "Google UK English Female",
     "Google US English",
-    "Microsoft Zira",
+    "Microsoft Ravi",
     "Microsoft Heera",
+    "Microsoft David",
+    "Microsoft Mark",
+    "Google UK English Female",
     "Samantha",
-    "Karen",
   ];
 
   return (
@@ -135,19 +152,18 @@ const speakSlotTime = (slotTime: string, service?: string) => {
     loadVoices();
     const lang = getNotificationVoiceLang();
     const voice = pickVoice(lang);
+    const tamilTime = formatTimeForTamil(slotTime);
 
     const text =
       lang === "ta"
-        ? service
-          ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}. நேரம் ${slotTime}`
-          : `புதிய புக்கிங் வந்துள்ளது. நேரம் ${slotTime}`
+        ? `புதிய முன்பதிவு வந்துள்ளது. நேரம் ${tamilTime}`
         : service
           ? `New booking for ${service} at ${slotTime}`
-          : `New booking received for ${slotTime}`;
+          : `New booking at ${slotTime}`;
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = lang === "ta" ? "ta-IN" : "en-IN";
-    utterance.rate = lang === "ta" ? 0.92 : 0.98;
+    utterance.rate = 1.0;
     utterance.pitch = 1.0;
     utterance.volume = 1;
 
