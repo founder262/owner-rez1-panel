@@ -1,7 +1,11 @@
 // Notification sound + voice hook for new bookings
-// Uses Web Audio API for chime + SpeechSynthesis for voice announcement
+// Uses Web Audio API for chime + SpeechSynthesis for voice announcement (English / Tamil)
+import { useCallback } from "react";
 
 const NOTIFICATION_SOUND_KEY = "rez1-notification-sound";
+const NOTIFICATION_VOICE_LANG_KEY = "rez1-owner-notif-voice-lang";
+
+export type NotificationVoiceLang = "en" | "ta";
 
 export const getNotificationSoundEnabled = (): boolean => {
   const stored = localStorage.getItem(NOTIFICATION_SOUND_KEY);
@@ -10,6 +14,15 @@ export const getNotificationSoundEnabled = (): boolean => {
 
 export const setNotificationSoundEnabled = (enabled: boolean) => {
   localStorage.setItem(NOTIFICATION_SOUND_KEY, String(enabled));
+};
+
+export const getNotificationVoiceLang = (): NotificationVoiceLang => {
+  const stored = localStorage.getItem(NOTIFICATION_VOICE_LANG_KEY);
+  return stored === "ta" ? "ta" : "en";
+};
+
+export const setNotificationVoiceLang = (lang: NotificationVoiceLang) => {
+  localStorage.setItem(NOTIFICATION_VOICE_LANG_KEY, lang);
 };
 
 // Preload voices as soon as module loads
@@ -24,7 +37,6 @@ const loadVoices = () => {
   }
 };
 
-// Load immediately and on voiceschanged event
 if (typeof window !== "undefined" && "speechSynthesis" in window) {
   loadVoices();
   speechSynthesis.addEventListener("voiceschanged", loadVoices);
@@ -39,8 +51,6 @@ const getAudioContext = () => {
   return audioCtx;
 };
 
-// Call this on the first user interaction (click / tap) so the context
-// is already in "running" state before any Realtime notification arrives.
 export const primeAudioContext = () => {
   try {
     const ctx = getAudioContext();
@@ -76,15 +86,20 @@ const playChime = async () => {
   playTone(880.0, now + 0.3, 0.4);
 };
 
-const pickFemaleVoice = (): SpeechSynthesisVoice | undefined => {
-  // Re-try loading voices if still empty
+const pickVoice = (lang: NotificationVoiceLang): SpeechSynthesisVoice | undefined => {
   if (cachedVoices.length === 0) {
     cachedVoices = speechSynthesis.getVoices();
   }
   if (!voicesLoaded && cachedVoices.length > 0) voicesLoaded = true;
   const voices = cachedVoices;
 
-  // Priority list of natural-sounding female voices
+  if (lang === "ta") {
+    const tamilVoice = voices.find(
+      (v) => v.lang.toLowerCase().startsWith("ta") || v.name.toLowerCase().includes("tamil")
+    );
+    if (tamilVoice) return tamilVoice;
+  }
+
   const preferredNames = [
     "Google UK English Female",
     "Microsoft Zira",
@@ -120,30 +135,33 @@ const speakSlotTime = (slotTime: string, service?: string) => {
     return;
   }
 
-  // Cancel any ongoing speech
   speechSynthesis.cancel();
 
-  // Wait for chime to finish (~0.7s), then speak
   setTimeout(() => {
-    // If voices still not loaded, retry once more
     if (cachedVoices.length === 0) {
       cachedVoices = speechSynthesis.getVoices();
       if (cachedVoices.length > 0) voicesLoaded = true;
     }
-    
-    const text = service 
-      ? `New booking for ${service} at ${slotTime}`
-      : `The slot has been booked for ${slotTime}`;
-      
+
+    const lang = getNotificationVoiceLang();
+    const text =
+      lang === "ta"
+        ? service
+          ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}, நேரம் ${slotTime}`
+          : `புதிய புக்கிங் நேரம் ${slotTime}`
+        : service
+          ? `New booking for ${service} at ${slotTime}`
+          : `The slot has been booked for ${slotTime}`;
+
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = lang === "ta" ? "ta-IN" : "en-IN";
     utterance.rate = 0.95;
-    utterance.pitch = 1.15;
+    utterance.pitch = 1.1;
     utterance.volume = 1;
 
-    const voice = pickFemaleVoice();
+    const voice = pickVoice(lang);
     if (voice) {
       utterance.voice = voice;
-      console.log("Using voice:", voice.name);
     }
 
     utterance.onerror = (e) => {
@@ -153,8 +171,6 @@ const speakSlotTime = (slotTime: string, service?: string) => {
     speechSynthesis.speak(utterance);
   }, 900);
 };
-
-import { useCallback } from "react";
 
 export const useNotificationSound = () => {
   const playBookingSound = useCallback(async (slotTime?: string, service?: string) => {
@@ -172,4 +188,3 @@ export const useNotificationSound = () => {
 
   return { playBookingSound };
 };
-

@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/hooks/use-toast";
-import { getNotificationSoundEnabled, setNotificationSoundEnabled, primeAudioContext, useNotificationSound } from "@/hooks/use-notification-sound";
+import { getNotificationSoundEnabled, setNotificationSoundEnabled, getNotificationVoiceLang, setNotificationVoiceLang, NotificationVoiceLang, primeAudioContext, useNotificationSound } from "@/hooks/use-notification-sound";
 import { OfferSettings } from "@/components/OfferSettings";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -41,6 +41,41 @@ function NotificationSoundToggle() {
         setNotificationSoundEnabled(val);
       }}
     />
+  );
+}
+
+function NotificationVoiceLangSelector() {
+  const [lang, setLang] = useState<NotificationVoiceLang>(getNotificationVoiceLang());
+  const { toast } = useToast();
+  const handleSelect = (next: NotificationVoiceLang) => {
+    setLang(next);
+    setNotificationVoiceLang(next);
+    toast({
+      title: next === "ta" ? "Tamil voice selected" : "English voice selected",
+      description: next === "ta" ? "Booking alerts will be spoken in Tamil." : "Booking alerts will be spoken in English.",
+    });
+  };
+  return (
+    <div className="flex items-center gap-2">
+      <Button
+        type="button"
+        size="sm"
+        variant={lang === "en" ? "default" : "outline"}
+        className="h-8 rounded-lg px-3 text-xs font-semibold"
+        onClick={() => handleSelect("en")}
+      >
+        English
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant={lang === "ta" ? "default" : "outline"}
+        className="h-8 rounded-lg px-3 text-xs font-semibold"
+        onClick={() => handleSelect("ta")}
+      >
+        தமிழ் (Tamil)
+      </Button>
+    </div>
   );
 }
 
@@ -1035,6 +1070,15 @@ export default function SettingsPage() {
                     </p>
                   </div>
                   <NotificationSoundToggle />
+                </div>
+                <div className="mt-3 flex items-center justify-between p-4 rounded-2xl bg-muted/30 border border-border">
+                  <div className="space-y-0.5">
+                    <p className="font-semibold text-sm">Voice Language</p>
+                    <p className="text-xs text-muted-foreground">
+                      Choose English or Tamil voice
+                    </p>
+                  </div>
+                  <NotificationVoiceLangSelector />
                 </div>
                 <Button
                   variant="outline"
