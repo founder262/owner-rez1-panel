@@ -144,22 +144,31 @@ const speakSlotTime = (slotTime: string, service?: string) => {
     }
 
     const lang = getNotificationVoiceLang();
+    const voice = pickVoice(lang);
+    const hasTamilVoice =
+      lang === "ta" &&
+      !!voice &&
+      (voice.lang.toLowerCase().startsWith("ta") || voice.name.toLowerCase().includes("tamil"));
+
     const text =
       lang === "ta"
-        ? service
-          ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}, நேரம் ${slotTime}`
-          : `புதிய புக்கிங் நேரம் ${slotTime}`
+        ? hasTamilVoice
+          ? service
+            ? `புதிய புக்கிங் வந்துள்ளது. சேவை ${service}, நேரம் ${slotTime}`
+            : `புதிய புக்கிங் நேரம் ${slotTime}`
+          : service
+            ? `Puthiya booking vandhullathu. Sevai ${service}, neram ${slotTime}`
+            : `Puthiya booking neram ${slotTime}`
         : service
           ? `New booking for ${service} at ${slotTime}`
           : `The slot has been booked for ${slotTime}`;
 
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "ta" ? "ta-IN" : "en-IN";
+    utterance.lang = lang === "ta" && hasTamilVoice ? "ta-IN" : "en-IN";
     utterance.rate = 0.95;
     utterance.pitch = 1.1;
     utterance.volume = 1;
 
-    const voice = pickVoice(lang);
     if (voice) {
       utterance.voice = voice;
     }

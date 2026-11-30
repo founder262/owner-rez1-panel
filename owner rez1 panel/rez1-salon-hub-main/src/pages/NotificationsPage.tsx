@@ -5,6 +5,13 @@ import { Button } from "@/components/ui/button";
 import { motion, AnimatePresence } from "framer-motion";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
+import {
+  getNotificationVoiceLang,
+  setNotificationVoiceLang,
+  NotificationVoiceLang,
+  primeAudioContext,
+  useNotificationSound,
+} from "@/hooks/use-notification-sound";
 
 /** Convert 24-hour "HH:MM" → 12-hour "H:MM AM/PM" */
 const formatSlotLabel = (time: string): string => {
@@ -33,6 +40,8 @@ export const markAllRead = () => {
 
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<any[]>([]);
+  const [voiceLang, setVoiceLang] = useState<NotificationVoiceLang>(getNotificationVoiceLang());
+  const { playBookingSound } = useNotificationSound();
   const [salonIds, setSalonIds] = useState<string[]>([]);
   const [dismissedBroadcasts, setDismissedBroadcasts] = useState<string[]>(() => {
     const stored = localStorage.getItem('rez1-owner-dismissed-notifs');
@@ -203,14 +212,37 @@ export default function NotificationsPage() {
   return (
     <AppLayout>
       <div className="px-4 py-6 md:px-8 md:py-8 max-w-3xl mx-auto space-y-4">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight">Notifications</h1>
-          {visibleNotifications.length > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground gap-2">
-              <Trash2 className="h-4 w-4" />
-              Clear All
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
+              {(["en", "ta"] as NotificationVoiceLang[]).map((lang) => (
+                <button
+                  key={lang}
+                  type="button"
+                  onClick={() => {
+                    setVoiceLang(lang);
+                    setNotificationVoiceLang(lang);
+                    primeAudioContext();
+                    playBookingSound("10:30 AM");
+                  }}
+                  className={`rounded-lg px-2.5 py-1 text-xs font-semibold transition-all ${
+                    voiceLang === lang
+                      ? "bg-primary text-primary-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {lang === "en" ? "English" : "தமிழ்"}
+                </button>
+              ))}
+            </div>
+            {visibleNotifications.length > 0 && (
+              <Button variant="ghost" size="sm" onClick={clearAll} className="text-muted-foreground gap-2">
+                <Trash2 className="h-4 w-4" />
+                Clear All
+              </Button>
+            )}
+          </div>
         </div>
 
         {visibleNotifications.length === 0 ? (
